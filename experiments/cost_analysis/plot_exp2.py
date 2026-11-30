@@ -24,7 +24,7 @@ def bottom_legend(fig, handles, fams, ncol=5):
     if not ordered:
         return
     fig.legend([handles[f] for f in ordered], [LABEL[f] for f in ordered],   loc="lower left", bbox_to_anchor=(0.0, 0.0, 1.0, 0.1), mode="expand",
-               borderaxespad=0.2, ncol=min(len(ordered), ncol), frameon=False,
+               borderaxespad=0.2, ncol=4, frameon=False,
                handlelength=2.5, fontsize=12)
 
 

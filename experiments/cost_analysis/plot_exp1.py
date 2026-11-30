@@ -134,7 +134,7 @@ def make_figure(rows, dims, fams, a):
     for ax in axs.ravel():
         for h, lab in zip(*ax.get_legend_handles_labels()):
             handles.setdefault(lab, h)
-    fig.legend(list(handles.values()), list(handles), loc="lower center", ncol=min(len(handles), 5), frameon=False,
+    fig.legend(list(handles.values()), list(handles), loc="lower center", ncol=5, frameon=False,
                handlelength=2.5, fontsize=12)
     fig.tight_layout(rect=(0, 0.09, 1, 1))
     os.makedirs(a.outdir, exist_ok=True)

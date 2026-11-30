@@ -25,6 +25,18 @@ plt.rcParams.update({"figure.dpi": 110, "font.size": 10, "axes.titlesize": 14, "
                      "xtick.labelsize": 10, "ytick.labelsize": 9, "legend.fontsize": 12, "grid.alpha": 0.5})
 
 
+
+fn_to_title = {
+    'LeastSquares': "Least Squares",
+    'Qing': "Qing",
+    'Rosenbrock': 'Rosenbrock',
+    'RegularizedLogistic': 'Logistic Regression',
+    'Trid': 'Trid',
+    'Griewank': 'Griewank'
+}
+
+
+
 def read_rows(path):
     rows = []
     with open(path, newline="") as fh:
@@ -74,7 +86,7 @@ def make_figure(rows, metric, functions, fams, ls, d, dtype, a, linear=False):
     fig = plt.figure(figsize= (15, 10) )#(W, H))
     y = top
     for i, fn in enumerate(functions):
-        fig.text((left + (nc * w + (nc - 1) * gap) / 2) / W, 1 - (y + 0.05) / H, fn, ha="center", va="top",
+        fig.text((left + (nc * w + (nc - 1) * gap) / 2) / W, 1 - (y + 0.05) / H, fn_to_title[fn], ha="center", va="top",
                  fontsize=16, fontweight="bold")
         y_plot = y + ta(i)
         for j, l in enumerate(ls):
@@ -107,8 +119,9 @@ def make_figure(rows, metric, functions, fams, ls, d, dtype, a, linear=False):
                 ax.set_ylabel(ylabel, fontsize=15, labelpad=8)
         y = y_plot + ph + xt
     handles = [Patch(facecolor=COLOR[f], label=f"{LETTER[f]} = {LABEL[f]}") for f in fams]
-    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, -0.0), ncol=ncol_leg, frameon=False,
-               handlelength=1.5, fontsize=16)
+    fig.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.0, 0.0, 1.0, 0.1), mode="expand",
+               borderaxespad=0.2, ncol=4, frameon=False, fontsize=16,
+               handlelength=2.5)
     os.makedirs(a.outdir, exist_ok=True)
     for ext in a.formats:
         fig.savefig(os.path.join(a.outdir, f"{a.prefix}{stem}_main.{ext}"), bbox_inches="tight")
@@ -131,7 +144,7 @@ def main():
     ap.add_argument("--linear", nargs="*", default=[], choices=list(METRICS), help="metrics on a linear y axis")
     ap.add_argument("--floor", type=float, default=1e-16, help="values are clipped below this (log axes)")
     ap.add_argument("--prefix", default="", help="prefix for the output file names")
-    ap.add_argument("--formats", nargs="+", default=["png", "pdf"])
+    ap.add_argument("--formats", nargs="+", default=["pdf"])
     a = ap.parse_args()
     a.outdir = a.outdir or os.path.join(os.path.dirname(os.path.abspath(a.csv)), "figures")
 

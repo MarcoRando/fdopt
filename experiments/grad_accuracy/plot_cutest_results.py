@@ -62,7 +62,7 @@ for i, ax in enumerate(axes):
         ax.set_ylabel(r"$\rho_{grad}(\tau)$", fontsize=16, labelpad=8)
 
 handles = [Line2D([0], [0], color=COLOR[t], lw=3, label=LABEL[t]) for t in direction_type]
-ncol = min(len(handles), 5)
+ncol = 4# min(len(handles), 5)
 #fig.tight_layout()
 fig.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.0, 0.0, 1.0, 1.0), ncol=ncol,
            frameon=False, handlelength=2.5, fontsize=14, mode='expand', borderaxespad=0.2)
