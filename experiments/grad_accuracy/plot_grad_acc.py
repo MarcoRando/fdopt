@@ -6,15 +6,22 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
 
 NAN = float("nan")
 from plot_common import COLOR, LABEL, LETTER, ORDER  # noqa: E402  (same colours as every other figure)
 
-METRICS = {  
+METRICS = {
     "err": ("err", r"$\frac{\|g(x,P,h)-\nabla F(x)\|}{\|\nabla F(x)\|}$", "grad_error"),
     "cover": ("cover", r"$\frac{\|\nabla F(x)- \frac{1}{\alpha}\,PP^\top\nabla F(x)\|}{\|\nabla F(x)\|}$", "coverage_error"),
 }
+# description used in the captions of the tables
+DESC = {
+    "err": r"relative gradient approximation error $\frac{\|g(x,P,h)-\nabla F(x)\|}{\|\nabla F(x)\|}$",
+    "cover": r"relative projection error $\frac{\|\nabla F(x)-\frac{1}{\alpha}PP^\top\nabla F(x)\|}{\|\nabla F(x)\|}$",
+}
+TITLE = {"err": "Gradient approximation error", "cover": "Projection error"}
 PCT = ["p05", "p25", "p75", "p95", "min", "max"]
 
 try:
@@ -129,6 +136,95 @@ def make_figure(rows, metric, functions, fams, ls, d, dtype, a, linear=False):
     print(f"[ok] {a.prefix}{stem}")
 
 
+# ---------------------------------------------------------------------------------------------------------
+# tables: ONE table per metric, one block per function (title row, header with the values of l, one row per
+# method); every cell is  median [low, high]  over the repetitions, the smallest median of a column is in bold
+# ---------------------------------------------------------------------------------------------------------
+def sci(v):
+    """fixed 3 significant digits; values outside [1e-2, 1e3) as m x 10^e in math mode."""
+    if v == 0:
+        return "0"
+    m, e = f"{v:.2e}".split("e")
+    e = int(e)
+    return f"{v:#.3g}" if -2 <= e <= 2 else rf"${m}\cdot 10^{{{e}}}$"
+
+
+def fmt_range(r, prefix, band):
+    """'median [low, high]' from a row r of the CSV (None -> '--')."""
+    if r is None:
+        return "--"
+    vals = [r.get(f"{prefix}_{s}", NAN) for s in ("median", band[0], band[1])]
+    if any(not np.isfinite(v) for v in vals):
+        return "--"
+    med, lo, hi = vals
+    return f"{sci(med)} [{sci(lo)}, {sci(hi)}]"
+
+
+def tex(s):
+    return str(s).replace("_", r"\_")
+
+
+def pct_tex(s):
+    return f"$p_{{{s[1:]}}}$" if s.startswith("p") else s
+
+
+def latex_table(blocks, subheads, caption, label):
+    """blocks: [(function title, [(metric title, method names, formatted cells[i][j])])]; one block per function,
+    and inside it one sub-block per metric:
+
+                    Function 1
+        Method              l = 2   l = ...
+        Gradient approximation error
+          method 1 ...
+        Projection error
+          method 1 ...
+    """
+    nc = len(subheads)
+    head = "Method & " + " & ".join(subheads) + " \\\\"
+    lines = ["\\begin{table}[t]", "\\centering", "\\scriptsize", "\\setlength{\\tabcolsep}{4pt}",
+             "\\begin{tabular}{l%s}" % ("c" * nc), "\\toprule"]
+    for b, (title, subs) in enumerate(blocks):
+        if b:
+            lines.append("\\midrule")
+        lines += [f"\\multicolumn{{{nc + 1}}}{{c}}{{\\textbf{{{title}}}}} \\\\",
+                  head, f"\\cmidrule(lr){{1-{nc + 1}}}"]
+        for k, (mtitle, names, cells) in enumerate(subs):
+            if k:
+                lines.append(f"\\cmidrule(lr){{1-{nc + 1}}}")
+            lines.append(f"\\multicolumn{{{nc + 1}}}{{l}}{{\\textit{{{mtitle}}}}} \\\\")
+            lines += [f"{tex(n)} & " + " & ".join(r) + " \\\\" for n, r in zip(names, cells)]
+    lines += ["\\bottomrule", "\\end{tabular}", "\\caption{%s}" % caption, "\\label{%s}" % label,
+              "\\end{table}", ""]
+    return lines
+
+
+def write_table(rows, metrics, functions, fams, ls, d, dtype, a):
+    """ONE table with the gradient error and the projection error (raw results, no highlighting): one block per
+    function, two sub-blocks (one per metric) with rows = methods, columns = l, cells = median [low, high]."""
+    tl = [l for l in a.table_ls if l in ls] if a.table_ls else ls
+    blocks = []
+    for fn in functions:
+        sel = {(r["family"], r["l"]): r for r in rows
+               if r["function"] == fn and r["d"] == d and r["dtype"] == dtype}
+        subs = []
+        for m in metrics:
+            cells = [[fmt_range(sel.get((fam, l)), METRICS[m][0], a.table_band) for l in tl] for fam in fams]
+            subs.append((TITLE[m], [LABEL[f] for f in fams], cells))
+        blocks.append((tex(fn_to_title.get(fn, fn)), subs))
+    descs = " and the ".join(DESC[m] for m in metrics)
+    cap = (f"Median [{pct_tex(a.table_band[0])}, {pct_tex(a.table_band[1])}] over the repetitions of the {descs} "
+           f"($d={d}$, {dtype}) for different numbers of directions $\\ell$."
+           + (f" {a.note}" if a.note else "") + " `--' = no data.")
+    lines = ["% gradient approximation error and projection error (median and percentiles); "
+             "needs \\usepackage{booktabs}", ""]
+    lines += latex_table(blocks, [l_label(l, d) for l in tl], cap, "tab:grad-quality")
+    os.makedirs(a.outdir, exist_ok=True)
+    name = f"{a.prefix}grad_quality_table_d{d}_{dtype}.tex"
+    with open(os.path.join(a.outdir, name), "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print(f"[ok] {name} -> {a.outdir}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv", default="results/grad_quality.csv", help="summary CSV written by exp_grad_quality.py")
@@ -145,6 +241,13 @@ def main():
     ap.add_argument("--floor", type=float, default=1e-16, help="values are clipped below this (log axes)")
     ap.add_argument("--prefix", default="", help="prefix for the output file names")
     ap.add_argument("--formats", nargs="+", default=["pdf"])
+    ap.add_argument("--no-tables", action="store_true", help="do not write the LaTeX tables")
+    ap.add_argument("--table-band", nargs=2, default=["p25", "p75"], choices=PCT,
+                    help="percentiles shown next to the median in the tables")
+    ap.add_argument("--note", default="",
+                    help="text appended to the table captions, e.g. 'Statistics over 50 random points x, h=1e-7.'")
+    ap.add_argument("--table-ls", type=int, nargs="*", default=None,
+                    help="values of l in the tables (default: all values of l in the data)")
     a = ap.parse_args()
     a.outdir = a.outdir or os.path.join(os.path.dirname(os.path.abspath(a.csv)), "figures")
 
@@ -164,11 +267,19 @@ def main():
     fams_in = {r["family"] for r in sub}
     fams = [f for f in (a.families or ORDER) if f in fams_in]
     ls = sorted({r["l"] for r in sub}) if a.ls is None else [l for l in a.ls if l in {r["l"] for r in sub}]
+    shown = []
     for metric in a.metrics:
         if f"{METRICS[metric][0]}_median" not in sub[0]:
             print(f"[skip] metric '{metric}': columns {METRICS[metric][0]}_* not in {a.csv}")
             continue
         make_figure(rows, metric, functions, fams, ls, d, dtype, a, linear=metric in a.linear)
+        miss = [c for c in (f"{METRICS[metric][0]}_{s}" for s in a.table_band) if c not in sub[0]]
+        if miss:
+            print(f"[skip] table '{metric}': columns {miss} not found")
+        else:
+            shown.append(metric)
+    if shown and not a.no_tables:
+        write_table(rows, shown, functions, fams, ls, d, dtype, a)
 
 
 if __name__ == "__main__":
