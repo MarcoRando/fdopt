@@ -275,13 +275,17 @@ def tau_header(tau):
   return rf"$\tau = 10^{{{int(round(np.log10(tau)))}}}$"
 
 
+def tex(s):
+  return str(s).replace("_", r"\_")
+
+
 lines = [r"\begin{tabular}{" + "l" * (len(TABLE_TAUS) + 1) + "}"]
 for l_idx, l_lab in enumerate(num_dirs_label):
   lines += [r"\toprule",
             rf"$\ell = {l_lab}$ & " + " & ".join(tau_header(t) for t in TABLE_TAUS) + r" \\",
             r"\midrule"]
-  for name, methods in (("Structured", STRUCTURED), ("Unstructured", UNSTRUCTURED)):
-    lines.append(name + " & " + " & ".join(table_cell(l_idx, methods, t) for t in TABLE_TAUS) + r" \\")
+  for m in direction_type:                              # one row per method, in the global ordering
+    lines.append(tex(LABEL[m]) + " & " + " & ".join(table_cell(l_idx, [m], t) for t in TABLE_TAUS) + r" \\")
 lines += [r"\bottomrule", r"\end{tabular}"]
 
 table = "\n".join(lines)
