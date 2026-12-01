@@ -217,7 +217,7 @@ def main():
     ap.add_argument("--functions", nargs="+", default=FUNCTIONS, choices=FUNCTIONS)
     ap.add_argument("--families", nargs="+", default=[f for f in FAMILY_ORDER if f in FAMILIES],
                     choices=list(FAMILIES))
-    ap.add_argument("--dims", type=int, nargs="+", default=[50])
+    ap.add_argument("--dims", type=int, nargs="+", default=[500])
     ap.add_argument("--ls", type=int, nargs="*", default=None, help="values of l (default: 2, d/3, d/2, 4d/5, d)")
     ap.add_argument("--dtypes", nargs="+", default=["float64"], choices=list(DTYPES))
     ap.add_argument("--reps", type=int, default=50, help="number of random initialisations")
